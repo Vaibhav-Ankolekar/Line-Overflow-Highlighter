@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 
 let decorationType: vscode.TextEditorDecorationType;
+let updateTimeout: NodeJS.Timeout | undefined;
 
 export function activate(context: vscode.ExtensionContext) {
 
@@ -14,8 +15,8 @@ export function activate(context: vscode.ExtensionContext) {
     });
   };
 
-  const updateDecorations = () => {
-    const editor = vscode.window.activeTextEditor;
+  const updateDecorations = (editor?: vscode.TextEditor) => {
+    editor = editor || vscode.window.activeTextEditor;
     if (!editor) { return; }
 
     const limit = vscode.workspace
@@ -24,48 +25,54 @@ export function activate(context: vscode.ExtensionContext) {
 
     const decorations: vscode.DecorationOptions[] = [];
 
-    for (let i = 0; i < editor.document.lineCount; i++) {
-      const line = editor.document.lineAt(i);
-      if (line.text.length > limit) {
-        const range = new vscode.Range(
-          new vscode.Position(i, limit),
-          new vscode.Position(i, line.text.length)
-        );
-        decorations.push({
-          range,
-          hoverMessage: `⚠️ Line exceeds ${limit} characters`
-        });
+    for (const range of editor.visibleRanges) {
+      for (let i = range.start.line; i <= range.end.line; i++) {
+        const line = editor.document.lineAt(i);
+        if (line.text.length > limit) {
+          const decRange = new vscode.Range(
+            new vscode.Position(i, limit),
+            new vscode.Position(i, line.text.length)
+          );
+
+          decorations.push({
+            range: decRange,
+            hoverMessage: `⚠️ Line exceeds ${limit} characters`
+          });
+        }
       }
     }
 
     editor.setDecorations(decorationType, decorations);
   };
 
-  // Create initial decoration type
+  const scheduleUpdate = (editor?: vscode.TextEditor) => {
+    if (updateTimeout) {
+      clearTimeout(updateTimeout);
+    }
+    updateTimeout = setTimeout(() => updateDecorations(editor), 150);
+  };
+
   createDecoration();
 
-  // Run once initially
   if (vscode.window.activeTextEditor) {
     updateDecorations();
   }
 
-  // Update on changes
   context.subscriptions.push(
-    vscode.window.onDidChangeActiveTextEditor(updateDecorations),
-    vscode.workspace.onDidChangeTextDocument(updateDecorations),
-    vscode.workspace.onDidChangeConfiguration(event => {
-      if (event.affectsConfiguration('lineOverflowHighlighter.limit')) {
-        updateDecorations();
+    vscode.window.onDidChangeActiveTextEditor(editor => scheduleUpdate(editor)),
+    vscode.window.onDidChangeTextEditorVisibleRanges(event => scheduleUpdate(event.textEditor)),
+    vscode.workspace.onDidChangeTextDocument(event => {
+      if (vscode.window.activeTextEditor?.document === event.document) {
+        scheduleUpdate(vscode.window.activeTextEditor);
       }
-
-      // If color changes, recreate decoration
-      if (event.affectsConfiguration('lineOverflowHighlighter.color')) {
+    }),
+    vscode.workspace.onDidChangeConfiguration(event => {
+      if (event.affectsConfiguration('lineOverflowHighlighter.limit') ||
+          event.affectsConfiguration('lineOverflowHighlighter.color')) {
         decorationType.dispose();
         createDecoration();
-        updateDecorations();
+        scheduleUpdate();
       }
     })
   );
 }
-
-export function deactivate() {}
