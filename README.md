@@ -11,10 +11,11 @@ Highlights lines that exceed a configurable character limit by applying a backgr
 
   * Line length limit
   * Highlight color
+  * File include patterns
 
 ## 🛠️ How It Works
 
-When a line exceeds the configured character limit, the extension highlights the portion **after the limit**.
+When a line exceeds the configured character limit, the extension highlights the portion **after the limit**. You can restrict highlighting to specific file types using glob patterns.
 
 ## 📥 Installation
 
@@ -51,19 +52,25 @@ Highlight color for overflow text.
 * **Default:** `rgba(255, 0, 0, 0.3)`
 * **Type:** `string`
 
-#### Example:
+### `lineOverflowHighlighter.includePatterns`
 
+Glob patterns specifying which files should be highlighted. When empty, all files are highlighted.
+
+* **Default:** `["**/*.ts", "**/*.cs"]` (all files)
+* **Type:** `string[]`
+
+#### Example:
 ```json
 {
   "lineOverflowHighlighter.limit": 80,
-  "lineOverflowHighlighter.color": "rgba(255, 200, 0, 0.3)"
+  "lineOverflowHighlighter.color": "rgba(255, 200, 0, 0.3)",
+  "lineOverflowHighlighter.includePatterns": ["**/*.ts", "**/*.cs"]
 }
 ```
 
 ## 📌 Example
 
 With limit set to `80`, this line:
-
 ```
 This is a very long line that will be highlighted after the 80 character limit.
 ```

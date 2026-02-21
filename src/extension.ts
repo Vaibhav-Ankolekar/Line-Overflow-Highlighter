@@ -19,6 +19,21 @@ export function activate(context: vscode.ExtensionContext) {
     editor = editor || vscode.window.activeTextEditor;
     if (!editor) { return; }
 
+    const patterns = vscode.workspace
+      .getConfiguration('lineOverflowHighlighter')
+      .get<string[]>('includePatterns', []);
+
+    if (patterns.length > 0) {
+      const fileUri = editor.document.uri;
+      const matches = patterns.some(pattern =>
+        vscode.languages.match({ pattern }, editor!.document) > 0
+      );
+      if (!matches) {
+        editor.setDecorations(decorationType, []);
+        return;
+      }
+    }
+
     const limit = vscode.workspace
       .getConfiguration('lineOverflowHighlighter')
       .get<number>('limit', 120);
@@ -68,6 +83,7 @@ export function activate(context: vscode.ExtensionContext) {
     }),
     vscode.workspace.onDidChangeConfiguration(event => {
       if (event.affectsConfiguration('lineOverflowHighlighter.limit') ||
+          event.affectsConfiguration('lineOverflowHighlighter.includePatterns') ||
           event.affectsConfiguration('lineOverflowHighlighter.color')) {
         decorationType.dispose();
         createDecoration();

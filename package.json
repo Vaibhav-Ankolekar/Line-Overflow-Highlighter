@@ -3,7 +3,7 @@
   "displayName": "Line Overflow Highlighter",
   "description": "Highlights lines exceeding the configured character limit.",
   "icon": "extension/icon.png",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "publisher": "vaibhav-ankolekar",
   "engines": {
     "vscode": "^1.109.0"
@@ -22,6 +22,12 @@
           "type": "number",
           "default": 120,
           "description": "Max line length before highlighting"
+        },
+        "lineOverflowHighlighter.includePatterns": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": ["**/*.ts", "**/*.cs"],
+          "description": "Glob patterns for files to highlight (e.g. '**/*.ts', '**/*.cs'). Leave empty to highlight all files."
         },
         "lineOverflowHighlighter.color": {
           "type": "string",
