@@ -8,10 +8,12 @@ export function activate(context: vscode.ExtensionContext) {
   const createDecoration = () => {
     const color = vscode.workspace
       .getConfiguration('lineOverflowHighlighter')
-      .get<string>('color', 'rgba(255, 0, 0, 0.3)');
+      .get<string>('color', 'rgba(255, 255, 0, 0.1)');
 
     decorationType = vscode.window.createTextEditorDecorationType({
-      backgroundColor: color
+      backgroundColor: color,
+      overviewRulerColor: color,
+      overviewRulerLane: vscode.OverviewRulerLane.Right,
     });
   };
 
@@ -24,7 +26,6 @@ export function activate(context: vscode.ExtensionContext) {
       .get<string[]>('includePatterns', []);
 
     if (patterns.length > 0) {
-      const fileUri = editor.document.uri;
       const matches = patterns.some(pattern =>
         vscode.languages.match({ pattern }, editor!.document) > 0
       );
@@ -43,15 +44,18 @@ export function activate(context: vscode.ExtensionContext) {
     for (const range of editor.visibleRanges) {
       for (let i = range.start.line; i <= range.end.line; i++) {
         const line = editor.document.lineAt(i);
-        if (line.text.length > limit) {
+        const trimmedLength = line.text.trimEnd().length;
+
+        // Only highlight if actual content (not just whitespace) exceeds the limit
+        if (trimmedLength > limit) {
           const decRange = new vscode.Range(
-            new vscode.Position(i, limit),
-            new vscode.Position(i, line.text.length)
+            new vscode.Position(i, 0),
+            new vscode.Position(i, trimmedLength) // stop at last non-whitespace char
           );
 
           decorations.push({
             range: decRange,
-            hoverMessage: `⚠️ Line exceeds ${limit} characters`
+            hoverMessage: `⚠️ Line exceeds ${limit} characters (${trimmedLength} chars)`
           });
         }
       }

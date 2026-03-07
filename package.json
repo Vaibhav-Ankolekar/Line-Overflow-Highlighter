@@ -3,7 +3,7 @@
   "displayName": "Line Overflow Highlighter",
   "description": "Highlights lines exceeding the configured character limit.",
   "icon": "extension/icon.png",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "publisher": "vaibhav-ankolekar",
   "engines": {
     "vscode": "^1.109.0"
@@ -31,7 +31,7 @@
         },
         "lineOverflowHighlighter.color": {
           "type": "string",
-          "default": "rgba(255, 0, 0, 0.3)",
+          "default": "rgba(255, 255, 0, 0.1)",
           "description": "Highlight color for lines exceeding the limit"
         }
       }
