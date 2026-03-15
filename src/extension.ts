@@ -3,12 +3,14 @@ import * as vscode from 'vscode';
 let decorationType: vscode.TextEditorDecorationType;
 let updateTimeout: NodeJS.Timeout | undefined;
 
+const EXCLUDED_SCHEMES = ['git', 'gitfs', 'merge-result', 'vscode-merge-result', 'output', 'debug'];
+
 export function activate(context: vscode.ExtensionContext) {
 
   const createDecoration = () => {
     const color = vscode.workspace
       .getConfiguration('lineOverflowHighlighter')
-      .get<string>('color', 'rgba(255, 255, 0, 0.1)');
+      .get<string>('color', 'rgba(255, 150, 0, 0.2)');
 
     decorationType = vscode.window.createTextEditorDecorationType({
       backgroundColor: color,
@@ -21,10 +23,20 @@ export function activate(context: vscode.ExtensionContext) {
     editor = editor || vscode.window.activeTextEditor;
     if (!editor) { return; }
 
-    const patterns = vscode.workspace
-      .getConfiguration('lineOverflowHighlighter')
-      .get<string[]>('includePatterns', []);
+    if (EXCLUDED_SCHEMES.includes(editor.document.uri.scheme)) {
+      editor.setDecorations(decorationType, []);
+      return;
+    }
 
+    const isDiffEditor = vscode.window.tabGroups.activeTabGroup.activeTab?.input instanceof vscode.TabInputTextDiff;
+    if (isDiffEditor) {
+      editor.setDecorations(decorationType, []);
+      return;
+    }
+
+    const config = vscode.workspace.getConfiguration('lineOverflowHighlighter');
+
+    const patterns = config.get<string[]>('includePatterns', []);
     if (patterns.length > 0) {
       const matches = patterns.some(pattern =>
         vscode.languages.match({ pattern }, editor!.document) > 0
@@ -35,14 +47,11 @@ export function activate(context: vscode.ExtensionContext) {
       }
     }
 
-    const limit = vscode.workspace
-      .getConfiguration('lineOverflowHighlighter')
-      .get<number>('limit', 120);
-
+    const limit = config.get<number>('limit', 120);
     const decorations: vscode.DecorationOptions[] = [];
 
-    for (const range of editor.visibleRanges) {
-      for (let i = range.start.line; i <= range.end.line; i++) {
+    for (const visibleRange of editor.visibleRanges) {
+      for (let i = visibleRange.start.line; i <= visibleRange.end.line; i++) {
         const line = editor.document.lineAt(i);
         const trimmedLength = line.text.trimEnd().length;
 
@@ -52,10 +61,14 @@ export function activate(context: vscode.ExtensionContext) {
             new vscode.Position(i, 0),
             new vscode.Position(i, trimmedLength) // stop at last non-whitespace char
           );
-
           decorations.push({
             range: decRange,
-            hoverMessage: `⚠️ Line exceeds ${limit} characters (${trimmedLength} chars)`
+            hoverMessage: new vscode.MarkdownString(
+              `⚠️ **Line too long** \n\n` +
+              `- Limit: **${limit}** chars\n` +
+              `- Length: **${trimmedLength}** chars\n` +
+              `- Over by: **${trimmedLength - limit}** chars`
+            )
           });
         }
       }
@@ -95,4 +108,13 @@ export function activate(context: vscode.ExtensionContext) {
       }
     })
   );
+}
+
+export function deactivate() {
+  if (decorationType) {
+    decorationType.dispose();
+  }
+  if (updateTimeout) {
+    clearTimeout(updateTimeout);
+  }
 }
